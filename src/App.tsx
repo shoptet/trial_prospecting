@@ -22,7 +22,7 @@ export function App() {
 
   const [part, setPart] = useState<PartId | null>(null);
   const [view, setView] = useState<View>('list');
-  const [scope, setScope] = useState<Scope>('assigned');
+  const [scope, setScope] = useState<Scope>('all');
   const [rep, setRep] = useState<string>('');
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
@@ -92,8 +92,8 @@ export function App() {
             {/* toolbar */}
             <div className="flex flex-wrap items-center gap-3">
               <div className="seg">
-                <button aria-pressed={scope === 'assigned'} onClick={() => setScope('assigned')}>Přidělené</button>
                 <button aria-pressed={scope === 'all'} onClick={() => setScope('all')}>Všechny aktivní</button>
+                <button aria-pressed={scope === 'assigned'} onClick={() => setScope('assigned')} title="Sales_Owner__c v SF – vyplní se, až na lead někdo sáhne">S obchodníkem v SF</button>
               </div>
               <select className="btn" value={rep} onChange={(e) => setRep(e.target.value)}>
                 <option value="">Všichni obchodníci</option>
@@ -193,8 +193,8 @@ function Landing({ items, scope, setScope, onPick }: { items: Item[]; scope: Sco
           <p className="text-muted">Aktivní trialy z Keboola, stav podle Salesforce.</p>
         </div>
         <div className="seg">
-          <button aria-pressed={scope === 'assigned'} onClick={() => setScope('assigned')}>Přidělené obchodníkům</button>
           <button aria-pressed={scope === 'all'} onClick={() => setScope('all')}>Všechny aktivní</button>
+          <button aria-pressed={scope === 'assigned'} onClick={() => setScope('assigned')} title="Sales_Owner__c v SF – vyplní se, až na lead někdo sáhne">S obchodníkem v SF</button>
         </div>
       </div>
       <div className="grid gap-3 md:grid-cols-3">

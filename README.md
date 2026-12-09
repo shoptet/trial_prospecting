@@ -37,16 +37,18 @@ Potřebuješ Node 24+.
 npm install
 ```
 
-Do souboru `.env` (je v `.gitignore`, necommituje se) doplň vlastní Storage API token projektu 3071
-s plným přístupem (Keboola → Settings → API Tokens). Ostatní hodnoty už tam jsou:
+Data lze do appky dostat dvěma způsoby:
 
-```
-KBC_URL=https://connection.europe-west3.gcp.keboola.com
-BRANCH_ID=395600
-WORKSPACE_ID=9295512
-KBC_TOKEN=<tvůj token>
-PORT=3100
-```
+- **Export přes kbagent (bez tokenu v `.env`)** – stáhne skutečná data do `.cache/trials.json`
+  (gitignored) přes tvé přihlášení v kbagentu (`kbagent auth login`, projekt 3071 jako alias `data-apps`):
+
+  ```powershell
+  node scripts/export-trials.mjs
+  ```
+
+  a v `.env` nastav `TRIALS_FIXTURE=.cache/trials.json`. Data jsou k okamžiku exportu.
+- **Živě přes Query Service** – do `.env` doplň vlastní Storage API token projektu 3071 (`KBC_TOKEN`)
+  a `TRIALS_FIXTURE` zakomentuj. Ostatní hodnoty (`KBC_URL`, `BRANCH_ID`, `WORKSPACE_ID`, `PORT=3100`) už tam jsou.
 
 Pak ve dvou terminálech:
 
@@ -60,8 +62,8 @@ npm run dev
 
 a otevři http://127.0.0.1:3000.
 
-Bez tokenu jde vyzkoušet aspoň vzhled na smyšlených datech: `mkdir .cache; node scripts/fake-trials.mjs > .cache/fake-trials.json`
-a v `.env` odkomentuj `TRIALS_FIXTURE=.cache/fake-trials.json`.
+Úplně bez Kebooly jde vyzkoušet vzhled na smyšlených datech: `mkdir .cache; node scripts/fake-trials.mjs > .cache/fake-trials.json`
+a `TRIALS_FIXTURE=.cache/fake-trials.json`.
 
 Kontrola typů a produkční build: `npm run typecheck`, `npm run build`.
 
