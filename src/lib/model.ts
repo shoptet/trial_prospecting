@@ -16,7 +16,9 @@ export type TrialRow = {
   last_login: string | null;
   categories_count: number | null;
   has_phone: boolean | null;
+  phone_source: 'projekt' | 'lead' | null;
   has_ico: boolean | null;
+  ico_source: 'projekt' | 'lead' | null;
   categories_changed: boolean | null;
   has_facebook: boolean | null;
   has_instagram: boolean | null;
@@ -31,6 +33,11 @@ export type TrialRow = {
   sales_relevant_reason: string | null;
   sales_relevant_exclusion: string | null;
   sales_owner: string | null;
+  sales_owner_assigned_at: string | null;
+  /** Sales Owner, else the lead's owner. */
+  rep: string | null;
+  rep_source: 'sales_owner' | 'lead_owner' | null;
+  /** When the rep got it: Sales Owner assignment, or lead creation for a lead owner. */
   assigned_at: string | null;
   first_touch_at: string | null;
   touch_source: string | null;
@@ -68,8 +75,8 @@ export type Snapshot = { loadedAt: string; rows: TrialRow[] };
 export type PartId = 'telefon' | 'dohledani' | 'tier1';
 
 export const PARTS: { id: PartId; label: string; hint: string }[] = [
-  { id: 'telefon', label: 'S telefonem', hint: 'Trial má v projektu telefon – volat rovnou.' },
-  { id: 'dohledani', label: 'K dohledání', hint: 'Bez telefonu v projektu – kontakt je potřeba dohledat.' },
+  { id: 'telefon', label: 'S telefonem', hint: 'Telefon v projektu nebo na SF leadu – volat rovnou.' },
+  { id: 'dohledani', label: 'K dohledání', hint: 'Bez telefonu v projektu i na leadu – kontakt je potřeba dohledat.' },
   { id: 'tier1', label: 'Tier 1', hint: 'Sales relevantní Tier 1 podle Salesforce, hlídá se SLA.' },
 ];
 

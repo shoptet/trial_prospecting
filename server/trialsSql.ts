@@ -3,7 +3,7 @@
  * joined with its Salesforce project, lead, latest opportunity and task activity.
  *
  * Contact details (phones, e-mails, owner names) are deliberately not selected: the app only shows
- * whether a phone or IČO exists, like the original artifact did.
+ * whether a phone or IČO exists and where (trial project or SF lead), like the original artifact did.
  *
  * No imports here: scripts/export-trials.mjs reads this file too.
  */
@@ -68,8 +68,13 @@ SELECT
   TRY_TO_NUMBER(t.TRIAL_LOGIN_CNT) AS login_cnt,
   TRY_TO_TIMESTAMP(NULLIF(t.LAST_LOGIN, '')) AS last_login,
   TRY_TO_NUMBER(t.CATEGORIES_COUNT) AS categories_count,
-  TRY_TO_NUMBER(t.HAS_PHONE_FLG) = 1 AS has_phone,
-  TRY_TO_NUMBER(t.HAS_ICO_FLG) = 1 AS has_ico,
+  -- Phone / IČO: in the trial project, or on the SF lead (where the distribution routine also looks).
+  COALESCE(TRY_TO_NUMBER(t.HAS_PHONE_FLG) = 1, FALSE)
+    OR NULLIF(l."Phone", '') IS NOT NULL OR NULLIF(l."MobilePhone", '') IS NOT NULL AS has_phone,
+  CASE WHEN TRY_TO_NUMBER(t.HAS_PHONE_FLG) = 1 THEN 'projekt'
+       WHEN NULLIF(l."Phone", '') IS NOT NULL OR NULLIF(l."MobilePhone", '') IS NOT NULL THEN 'lead' END AS phone_source,
+  COALESCE(TRY_TO_NUMBER(t.HAS_ICO_FLG) = 1, FALSE) OR NULLIF(l."ICO__c", '') IS NOT NULL AS has_ico,
+  CASE WHEN TRY_TO_NUMBER(t.HAS_ICO_FLG) = 1 THEN 'projekt' WHEN NULLIF(l."ICO__c", '') IS NOT NULL THEN 'lead' END AS ico_source,
   TRY_TO_NUMBER(t.CATEGORIES_CHANGED_FLG) = 1 AS categories_changed,
   TRY_TO_NUMBER(t.HAS_FACEBOOK_FLG) = 1 AS has_facebook,
   TRY_TO_NUMBER(t.HAS_INSTAGRAM_FLG) = 1 AS has_instagram,
@@ -84,7 +89,12 @@ SELECT
   NULLIF(p."Sales_Relevant_Reason__c", '') AS sales_relevant_reason,
   NULLIF(p."Sales_Relevant_Exclusion__c", '') AS sales_relevant_exclusion,
   so."Name" AS sales_owner,
-  TRY_TO_TIMESTAMP(NULLIF(p."Sales_Owner_Assigned_Date__c", '')) AS assigned_at,
+  TRY_TO_TIMESTAMP(NULLIF(p."Sales_Owner_Assigned_Date__c", '')) AS sales_owner_assigned_at,
+  -- Rep: SF Sales Owner (filled once someone touches the lead), else the lead's owner ("tvůj lead").
+  COALESCE(so."Name", lo."Name") AS rep,
+  CASE WHEN so."Name" IS NOT NULL THEN 'sales_owner' WHEN lo."Name" IS NOT NULL THEN 'lead_owner' END AS rep_source,
+  CASE WHEN so."Name" IS NOT NULL THEN TRY_TO_TIMESTAMP(NULLIF(p."Sales_Owner_Assigned_Date__c", ''))
+       WHEN lo."Name" IS NOT NULL THEN TRY_TO_TIMESTAMP(NULLIF(l."CreatedDate", '')) END AS assigned_at,
   TRY_TO_TIMESTAMP(NULLIF(p."Sales_First_Touch_Date__c", '')) AS first_touch_at,
   NULLIF(p."Sales_Touch_Source__c", '') AS touch_source,
   NULLIF(p."Sales_Outcome__c", '') AS sales_outcome,

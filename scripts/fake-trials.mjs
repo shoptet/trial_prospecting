@@ -26,8 +26,8 @@ const rows = Array.from({ length: 400 }, (_, i) => {
     has_facebook: Math.random() < 0.2, has_instagram: Math.random() < 0.2, facebook_url: null, instagram_account: null,
     changed_attributes: Math.floor(Math.random() * 4), date_valid: new Date(now - day).toISOString().slice(0, 10),
     sf_project_id: `a0X${i}`, crm_url: null, tier: pick(['Tier 1', 'Tier 2', null, null]), sales_relevant: Math.random() < 0.5,
-    sales_relevant_reason: 'Phone in Trial', sales_relevant_exclusion: null, sales_owner: owner,
-    assigned_at: assigned ? iso(assigned) : null, first_touch_at: calls && assigned ? iso(assigned + day / 2) : null,
+    sales_relevant_reason: 'Phone in Trial', sales_relevant_exclusion: null, sales_owner: owner, rep: owner, rep_source: owner ? 'sales_owner' : null,
+    assigned_at: assigned ? iso(assigned) : null, sales_owner_assigned_at: assigned ? iso(assigned) : null, first_touch_at: calls && assigned ? iso(assigned + day / 2) : null,
     touch_source: null, sales_outcome: status === 'Disqualified' ? 'Disqualified' : opp ? 'Opportunity' : owner ? 'In Progress' : null,
     lead_id: status ? `00Q${i}` : null, lead_status: status, lead_owner: owner, lead_created_at: iso(from),
     disq_category: status === 'Disqualified' ? pick(['Not interested', 'Fake trial', 'Other']) : null, disq_reason: null, disq_detail: null, disq_date: null,
@@ -39,6 +39,8 @@ const rows = Array.from({ length: 400 }, (_, i) => {
   };
 });
 for (const r of rows) {
+  r.phone_source = r.has_phone ? 'projekt' : null;
+  r.ico_source = r.has_ico ? 'projekt' : null;
   if (r.opp_stage === 'Closed Won') { r.opp_closed = true; r.opp_won = true; }
   if (r.opp_stage === 'Closed Lost') r.opp_closed = true;
 }

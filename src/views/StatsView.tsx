@@ -43,7 +43,7 @@ export function StatsView({ items }: { items: Item[] }) {
   }, [items, days]);
 
   const total = useMemo(() => { const a = agg(); scoped.forEach((it) => add(a, it)); return a; }, [scoped]);
-  const byRep = useMemo(() => group(scoped, (it) => it.sales_owner ?? 'Nepřiřazeno'), [scoped]);
+  const byRep = useMemo(() => group(scoped, (it) => it.rep ?? 'Nepřiřazeno'), [scoped]);
   const byTier = useMemo(() => group(scoped, (it) => it.tier ?? 'Bez tieru'), [scoped]);
   const byContact = useMemo(() => group(scoped, (it) => (it.has_phone ? (it.has_ico ? 'Telefon + IČO' : 'Jen telefon') : it.has_ico ? 'Jen IČO' : 'Bez kontaktu')), [scoped]);
   const byOutcome = useMemo(() => group(scoped.filter((it) => it.sales_outcome), (it) => it.sales_outcome!), [scoped]);

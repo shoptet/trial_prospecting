@@ -112,7 +112,7 @@ export function ListView({ items, filters, setFilters, showFilters, search, aler
     return items.filter((it) => {
       if (!matches(it, filters, now)) return false;
       if (!q) return true;
-      return [it.domain, it.project_name, it.company_name, it.company_ico, String(it.project_id), it.sales_owner]
+      return [it.domain, it.project_name, it.company_name, it.company_ico, String(it.project_id), it.rep]
         .some((v) => v?.toLowerCase().includes(q));
     });
   }, [items, filters, search]);
@@ -273,8 +273,8 @@ function TrialCard({ it }: { it: Item }) {
         </div>
 
         <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <Flag ok={it.has_phone}><Phone size={11} />Telefon</Flag>
-          <Flag ok={it.has_ico}>IČO</Flag>
+          <Flag ok={it.has_phone}><Phone size={11} />Telefon{it.phone_source === 'lead' && <span className="text-muted"> (na leadu)</span>}</Flag>
+          <Flag ok={it.has_ico}>IČO{it.ico_source === 'lead' && <span className="text-muted"> (na leadu)</span>}</Flag>
           <Flag ok={it.has_facebook}>Facebook</Flag>
           <Flag ok={it.has_instagram}>Instagram</Flag>
           <Flag ok={it.categories_changed}>Vlastní kategorie</Flag>
@@ -289,7 +289,7 @@ function TrialCard({ it }: { it: Item }) {
 
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-muted">
           <span>Trial {fmtDate(it.trialFrom)} – {fmtDate(it.trialTo)}{it.daysLeft !== null && <> · <b className={it.daysLeft <= 3 ? 'text-rose-600' : 'text-ink'}>zbývá {it.daysLeft} d</b></>}</span>
-          {it.assigned && <span>Přiděleno {fmtDateTime(it.assigned)}</span>}
+          {it.assigned && <span>{it.rep_source === 'lead_owner' ? 'Lead založen' : 'Přiděleno'} {fmtDateTime(it.assigned)}</span>}
           {it.firstTouch && <span>První kontakt {fmtDateTime(it.firstTouch)}{it.reactionWorkdays !== null && ` (${it.reactionWorkdays} prac. d)`}</span>}
           {it.sla && !it.handled && <span>SLA {fmtDateTime(it.sla)}</span>}
         </div>
@@ -307,7 +307,8 @@ function TrialCard({ it }: { it: Item }) {
       <aside className="flex w-64 shrink-0 flex-col gap-2 border-l border-line bg-canvas/50 px-4 py-3 text-[12.5px]">
         <div>
           <div className="label">Obchodník</div>
-          <div className="font-medium">{it.sales_owner ?? <span className="text-muted">Nepřiřazeno</span>}</div>
+          <div className="font-medium">{it.rep ?? <span className="text-muted">Nepřiřazeno</span>}</div>
+          {it.rep_source === 'lead_owner' && <div className="text-[11.5px] text-muted">vlastník leadu, v SF bez Sales Ownera</div>}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <StatePill state={it.state} />

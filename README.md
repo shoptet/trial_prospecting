@@ -24,7 +24,10 @@ ukazuje jen, jestli telefon nebo IČO existuje.
 Jak se počítají stavy a upozornění, je v [src/lib/model.ts](src/lib/model.ts):
 
 - **Odbaveno v SF**: Lead Status už není nový (New Contact / Lead Received / Lead Served) nebo existuje příležitost.
-- **Části**: Tier 1 = `Sales_Relevant_Tier__c = 'Tier 1'`, zbytek podle toho, jestli má trial telefon.
+- **Části**: Tier 1 = `Sales_Relevant_Tier__c = 'Tier 1'`, zbytek podle toho, jestli má trial telefon
+  (v projektu, nebo na SF leadu – `Phone` / `MobilePhone`). IČO stejně (projekt, nebo `Lead.ICO__c`).
+- **Obchodník**: Sales Owner na SF projektu; když chybí, vlastník SF leadu („tvůj lead“) a za datum přidělení
+  se bere založení leadu.
 - **SLA Tier 1**: 12:00 druhého pracovního dne po přidělení (české svátky včetně Velikonoc).
 - **Upozornění**: Nepřepnuto (hovor, ale pořád New Contact), Status bez hovoru, Bez aktivity v SF,
   Končí do 3 dnů, Leží 3+ pracovní dny, Po termínu SLA / SLA dnes.

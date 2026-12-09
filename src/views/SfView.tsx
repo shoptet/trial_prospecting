@@ -38,7 +38,7 @@ export function SfView({ items, onOpenAlert }: { items: Item[]; onOpenAlert: (a:
   const reps = useMemo(() => {
     const m = new Map<string, Item[]>();
     for (const it of scoped) {
-      const k = it.sales_owner ?? 'Nepřiřazeno';
+      const k = it.rep ?? 'Nepřiřazeno';
       m.set(k, [...(m.get(k) ?? []), it]);
     }
     return [...m.entries()].sort((a, b) => b[1].length - a[1].length);

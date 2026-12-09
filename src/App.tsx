@@ -30,10 +30,10 @@ export function App() {
   const [alert, setAlert] = useState<AlertId | ''>('');
 
   const all = useMemo(() => (data ? enrich(data.rows) : []), [data]);
-  const inScope = useMemo(() => (scope === 'assigned' ? all.filter((it) => it.sales_owner) : all), [all, scope]);
+  const inScope = useMemo(() => (scope === 'assigned' ? all.filter((it) => it.rep) : all), [all, scope]);
   const inPart = useMemo(() => (part ? inScope.filter((it) => it.part === part) : []), [inScope, part]);
   const inRep = useMemo(
-    () => (rep ? inPart.filter((it) => (rep === UNASSIGNED ? !it.sales_owner : it.sales_owner === rep)) : inPart),
+    () => (rep ? inPart.filter((it) => (rep === UNASSIGNED ? !it.rep : it.rep === rep)) : inPart),
     [inPart, rep],
   );
 
@@ -93,7 +93,7 @@ export function App() {
             <div className="flex flex-wrap items-center gap-3">
               <div className="seg">
                 <button aria-pressed={scope === 'all'} onClick={() => setScope('all')}>Všechny aktivní</button>
-                <button aria-pressed={scope === 'assigned'} onClick={() => setScope('assigned')} title="Sales_Owner__c v SF – vyplní se, až na lead někdo sáhne">S obchodníkem v SF</button>
+                <button aria-pressed={scope === 'assigned'} onClick={() => setScope('assigned')} title="Sales Owner na SF projektu, jinak vlastník SF leadu">S obchodníkem</button>
               </div>
               <select className="btn" value={rep} onChange={(e) => setRep(e.target.value)}>
                 <option value="">Všichni obchodníci</option>
@@ -153,8 +153,8 @@ export function App() {
 function repStats(items: Item[]) {
   const m = new Map<string, { key: string; name: string; n: number; handled: number; alerts: number }>();
   for (const it of items) {
-    const key = it.sales_owner ?? UNASSIGNED;
-    const r = m.get(key) ?? { key, name: it.sales_owner ?? 'Nepřiřazeno', n: 0, handled: 0, alerts: 0 };
+    const key = it.rep ?? UNASSIGNED;
+    const r = m.get(key) ?? { key, name: it.rep ?? 'Nepřiřazeno', n: 0, handled: 0, alerts: 0 };
     r.n++;
     if (it.handled) r.handled++;
     if (it.alerts.size) r.alerts++;
@@ -194,7 +194,7 @@ function Landing({ items, scope, setScope, onPick }: { items: Item[]; scope: Sco
         </div>
         <div className="seg">
           <button aria-pressed={scope === 'all'} onClick={() => setScope('all')}>Všechny aktivní</button>
-          <button aria-pressed={scope === 'assigned'} onClick={() => setScope('assigned')} title="Sales_Owner__c v SF – vyplní se, až na lead někdo sáhne">S obchodníkem v SF</button>
+          <button aria-pressed={scope === 'assigned'} onClick={() => setScope('assigned')} title="Sales Owner na SF projektu, jinak vlastník SF leadu">S obchodníkem</button>
         </div>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
