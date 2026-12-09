@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+
+/*
+ * Light, quiet palette: neutral surfaces, one blue accent, colour only where it carries meaning
+ * (Salesforce state, SLA, alerts).
+ */
+@theme {
+  --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --color-canvas: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-line: #e4e7ec;
+  --color-ink: #101828;
+  --color-muted: #667085;
+  --color-accent: #2563eb;
+  --color-accent-soft: #eff4ff;
+}
+
+html,
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-size: 14px;
+}
+
+@layer components {
+  .card {
+    @apply rounded-lg border border-line bg-surface;
+  }
+  .btn {
+    @apply inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink hover:bg-canvas disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] font-medium text-muted hover:bg-canvas hover:text-ink;
+  }
+  .seg {
+    @apply inline-flex rounded-md border border-line bg-surface p-0.5;
+  }
+  .seg > button {
+    @apply rounded px-2.5 py-1 text-[13px] font-medium text-muted hover:text-ink;
+  }
+  .seg > button[aria-pressed='true'] {
+    @apply bg-ink text-white;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[12px] font-medium text-muted hover:border-ink/30 hover:text-ink;
+  }
+  .chip[aria-pressed='true'] {
+    @apply border-ink bg-ink text-white;
+  }
+  .label {
+    @apply text-[11px] font-semibold uppercase tracking-wide text-muted;
+  }
+  .tbl {
+    @apply w-full text-left text-[13px];
+  }
+  .tbl th {
+    @apply border-b border-line px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted;
+  }
+  .tbl td {
+    @apply border-b border-line/70 px-3 py-2 tabular-nums;
+  }
+  .tbl tr:last-child td {
+    @apply border-b-0;
+  }
+}
