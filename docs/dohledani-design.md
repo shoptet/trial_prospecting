@@ -137,6 +137,6 @@ Z 515 trialů, které prošly bránou:
   - Odchylka od lokálního běhu je pár webů, které tentokrát neodpověděly.
 
 Zbývá:
-1. Flow každý den po extraktu SF (fronta → dohledání).
+1. ~~Flow každý den po extraktu SF~~ – hotovo: [Trial lookup – denně](https://connection.europe-west3.gcp.keboola.com/admin/projects/3071/flows-v2/01m9fxrqcap4z2bnr7wdwma55y), každý den v 6:00 (Europe/Prague), fronta → dohledání. Appka se nerestartuje: čte živě s 15min cache.
 2. ~~Napojit data app na `trial_lookup`~~ – hotovo, appka Trial prospekt je nasazená (viz README).
 3. Pět dní souběhu s artefaktem.
