@@ -138,5 +138,5 @@ Z 515 trialů, které prošly bránou:
 
 Zbývá:
 1. Flow každý den po extraktu SF (fronta → dohledání).
-2. Napojit data app na `trial_lookup`.
+2. ~~Napojit data app na `trial_lookup`~~ – hotovo, appka Trial prospekt je nasazená (viz README).
 3. Pět dní souběhu s artefaktem.
