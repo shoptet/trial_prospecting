@@ -10,6 +10,10 @@
 const DB = '"KBC_EUW3_2010"';
 const SF = `${DB}."in.c-l0-salesforce-selection"`;
 const TRIALS = `${DB}."out.c-dm-trials-data-apps"."TRIAL_INFORMATION"`;
+/** Output of the "Trial lookup – dohledání" transformation in this project (transformations/lookup/). */
+const LOOKUP = `"KBC_EUW3_3071"."out.c-trial-prospecting"."trial_lookup"`;
+/** Phone sources of the lookup that are a public web page (the trial or the company's site), not Salesforce. */
+const WEB_PHONE = `(lk."telefon_url" <> '' AND REGEXP_LIKE(lk."telefon_zdroj", '.*(na webu firmy|v testovací verzi).*'))`;
 
 export const TRIALS_SQL = `
 -- TRIAL_INFORMATION is untyped: every column is text, '' for empty, so everything is cast here.
@@ -69,12 +73,20 @@ SELECT
   TRY_TO_TIMESTAMP(NULLIF(t.LAST_LOGIN, '')) AS last_login,
   TRY_TO_NUMBER(t.CATEGORIES_COUNT) AS categories_count,
   -- Phone / IČO: in the trial project, or on the SF lead (where the distribution routine also looks).
+  -- Phone / IČO: in the trial project, on the SF lead, then what the contact lookup found (web page or an older
+  -- project with the same e-mail). Only the fact and the public page are selected, never the number itself.
   COALESCE(TRY_TO_NUMBER(t.HAS_PHONE_FLG) = 1, FALSE)
-    OR NULLIF(l."Phone", '') IS NOT NULL OR NULLIF(l."MobilePhone", '') IS NOT NULL AS has_phone,
+    OR NULLIF(l."Phone", '') IS NOT NULL OR NULLIF(l."MobilePhone", '') IS NOT NULL
+    OR COALESCE(${WEB_PHONE}, FALSE)
+    OR COALESCE(lk."telefon_zdroj" LIKE '%na starším projektu%', FALSE) AS has_phone,
   CASE WHEN TRY_TO_NUMBER(t.HAS_PHONE_FLG) = 1 THEN 'projekt'
-       WHEN NULLIF(l."Phone", '') IS NOT NULL OR NULLIF(l."MobilePhone", '') IS NOT NULL THEN 'lead' END AS phone_source,
-  COALESCE(TRY_TO_NUMBER(t.HAS_ICO_FLG) = 1, FALSE) OR NULLIF(l."ICO__c", '') IS NOT NULL AS has_ico,
-  CASE WHEN TRY_TO_NUMBER(t.HAS_ICO_FLG) = 1 THEN 'projekt' WHEN NULLIF(l."ICO__c", '') IS NOT NULL THEN 'lead' END AS ico_source,
+       WHEN NULLIF(l."Phone", '') IS NOT NULL OR NULLIF(l."MobilePhone", '') IS NOT NULL THEN 'lead'
+       WHEN ${WEB_PHONE} THEN 'web'
+       WHEN lk."telefon_zdroj" LIKE '%na starším projektu%' THEN 'duplicita' END AS phone_source,
+  COALESCE(TRY_TO_NUMBER(t.HAS_ICO_FLG) = 1, FALSE) OR NULLIF(l."ICO__c", '') IS NOT NULL
+    OR COALESCE(lk."ico" <> '', FALSE) AS has_ico,
+  CASE WHEN TRY_TO_NUMBER(t.HAS_ICO_FLG) = 1 THEN 'projekt' WHEN NULLIF(l."ICO__c", '') IS NOT NULL THEN 'lead'
+       WHEN lk."ico" <> '' THEN 'web' END AS ico_source,
   TRY_TO_NUMBER(t.CATEGORIES_CHANGED_FLG) = 1 AS categories_changed,
   TRY_TO_NUMBER(t.HAS_FACEBOOK_FLG) = 1 AS has_facebook,
   TRY_TO_NUMBER(t.HAS_INSTAGRAM_FLG) = 1 AS has_instagram,
@@ -121,7 +133,23 @@ SELECT
   COALESCE(tk.activities_done, 0) AS activities_done,
   tk.last_activity AS last_activity_at,
   COALESCE(tk.open_tasks, 0) AS open_tasks,
-  tk.next_task AS next_task_date
+  tk.next_task AS next_task_date,
+  -- Contact lookup (CZ trials of the last 30 days without an Account).
+  NULLIF(lk."status", '') AS lookup_status,
+  NULLIF(lk."skip_reason", '') AS lookup_skip_reason,
+  NULLIF(lk."tabor", '') AS lookup_tabor,
+  NULLIF(lk."jistota", '') AS lookup_jistota,
+  NULLIF(lk."firma", '') AS lookup_firma,
+  NULLIF(lk."ico", '') AS lookup_ico,
+  NULLIF(lk."pravni_forma", '') AS lookup_pravni_forma,
+  NULLIF(lk."obor", '') AS lookup_obor,
+  NULLIF(lk."web", '') AS lookup_web,
+  NULLIF(lk."platforma", '') AS lookup_platforma,
+  NULLIF(lk."migrace", '') AS lookup_migrace,
+  NULLIF(lk."ico_kandidati", '') AS lookup_ico_kandidati,
+  IFF(${WEB_PHONE}, lk."telefon_url", NULL) AS lookup_phone_url,
+  IFF(${WEB_PHONE}, REGEXP_SUBSTR(lk."telefon_zdroj", '(na webu firmy[^·]*|v testovací verzi[^·]*)'), NULL) AS lookup_phone_where,
+  TRY_TO_TIMESTAMP(NULLIF(lk."checked_at", '')) AS lookup_checked_at
 FROM t
 LEFT JOIN p ON p."Eshop_ID__c" = t.PROJECT_ID
 LEFT JOIN u so ON so."Id" = NULLIF(p."Sales_Owner__c", '')
@@ -131,4 +159,5 @@ LEFT JOIN k ON k.pid = p."Id"
 LEFT JOIN o ON o."Id" = k.opp_id
 LEFT JOIN u oo ON oo."Id" = o."OwnerId"
 LEFT JOIN tk ON tk.pid = p."Id"
+LEFT JOIN ${LOOKUP} lk ON lk."eshop_id" = t.PROJECT_ID
 `;
