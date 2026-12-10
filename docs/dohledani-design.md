@@ -120,12 +120,23 @@ Z 515 trialů, které prošly bránou:
   kontakt existujícího účtu. Starší projekty a leady se stejným e-mailem kontrolované jsou.
 - **Jen CZ.** SK trialy (`shoptet.sk`) do fronty nejdou.
 
-## Nasazení do Keboola (zatím neprovedeno)
+## Nasazení do Keboola (projekt 3071, 10. 12. 2026)
 
-Až po schválení:
-1. SQL transformace z `queue.sql` (vstupy `project_c`, `lead`, `user`).
-2. Python transformace z `lookup.py` (vstupy `lookup_queue`, `customer_ico`, `trial_lookup`;
-   výstupy `trial_lookup` inkrementálně s PK `eshop_id` a `trial_lookup_runs`).
-3. Flow každý den po extraktu SF.
-4. Napojit data app na `trial_lookup`.
-5. Pět dní souběhu s artefaktem.
+| Krok | Konfigurace | Výstup |
+| --- | --- | --- |
+| Fronta (Snowflake SQL, `queue.sql`) | [Trial lookup – fronta](https://connection.europe-west3.gcp.keboola.com/admin/projects/3071/transformations-v2/keboola.snowflake-transformation/01m9fmp585ng113z2jvnjzqea1) | `out.c-trial-prospecting.lookup_queue`, `lookup_customer_ico` |
+| Dohledání (Python, `lookup.py`) | [Trial lookup – dohledání](https://connection.europe-west3.gcp.keboola.com/admin/projects/3071/transformations-v2/keboola.python-transformation-v2/01m9fms88bhe9nkyrym29jfjjn) | `out.c-trial-prospecting.trial_lookup` (PK `eshop_id`), `trial_lookup_runs` (PK `run_id`), obojí inkrementálně |
+
+- Python krok čte vlastní předchozí výstup `trial_lookup` jako stav.
+  Druhý běh hned po prvním zpracoval 0 trialů.
+- V Keboole se `lookup.py` vkládá bez bloku `if __name__ == '__main__'`, na konci volá rovnou `main()`.
+  Keboola spouští skript jako tělo, takže by se blok nevykonal.
+- První běh (fronta 42 s, dohledání 8,5 min, 0 chyb):
+  - dohledáno 268, nenalezeno 246, přeskočeno 1 803;
+  - telefon 243, IČO 164.
+  - Odchylka od lokálního běhu je pár webů, které tentokrát neodpověděly.
+
+Zbývá:
+1. Flow každý den po extraktu SF (fronta → dohledání).
+2. Napojit data app na `trial_lookup`.
+3. Pět dní souběhu s artefaktem.
