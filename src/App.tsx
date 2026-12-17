@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronRight, Loader2, RefreshCw, Search, SlidersHorizontal,
 import { fetchJson } from './lib/api.ts';
 import type { AlertId, Item, PartId, Snapshot } from './lib/model.ts';
 import { PARTS, enrich, fmtDate, fmtDateTime, pct } from './lib/model.ts';
+import { buildPlatform, landingCounts, type PlatformDoc, type PlatformItem } from './lib/platform.ts';
 import { Progress } from './ui.tsx';
 import { EMPTY_FILTERS, ListView, type Filters } from './views/ListView.tsx';
 import { SfView } from './views/SfView.tsx';
@@ -20,6 +21,14 @@ export function App() {
     queryFn: ({ signal }) => fetchJson<Snapshot>('/api/trials', { signal }),
   });
 
+  // The original artifact's items and states: the landing counts come from here, computed like the artifact does.
+  const platformQ = useQuery({
+    queryKey: ['platform'],
+    queryFn: ({ signal }) => fetchJson<PlatformSnapshot>('/api/platform', { signal }),
+    retry: false,
+  });
+  const platform = useMemo(() => (platformQ.data ? buildPlatform(platformQ.data.docs) : null), [platformQ.data]);
+
   const [part, setPart] = useState<PartId | null>(null);
   const [view, setView] = useState<View>('list');
   const [scope, setScope] = useState<Scope>('all');
@@ -31,7 +40,13 @@ export function App() {
 
   const all = useMemo(() => (data ? enrich(data.rows) : []), [data]);
   const inScope = useMemo(() => (scope === 'assigned' ? all.filter((it) => it.rep) : all), [all, scope]);
-  const inPart = useMemo(() => (part ? inScope.filter((it) => it.part === part) : []), [inScope, part]);
+  // With the artifact's data, a part lists the trials the artifact has in it (Tier 1 may overlap the others).
+  const inPart = useMemo(() => {
+    if (!part) return [];
+    if (!platform) return inScope.filter((it) => it.part === part);
+    const ids = new Set(platform[part].map(eshopIdOf).filter(Boolean));
+    return inScope.filter((it) => ids.has(String(it.project_id)));
+  }, [inScope, part, platform]);
   const inRep = useMemo(
     () => (rep ? inPart.filter((it) => (rep === UNASSIGNED ? !it.rep : it.rep === rep)) : inPart),
     [inPart, rep],
@@ -85,7 +100,7 @@ export function App() {
         )}
         {error && <div className="card border-rose-200 bg-rose-50 p-4 text-rose-700">Nepodařilo se načíst data: {error.message}</div>}
 
-        {data && !part && <Landing items={inScope} scope={scope} setScope={setScope} onPick={(p) => { setPart(p); setView('list'); }} />}
+        {data && !part && <Landing items={inScope} platform={platform} platformError={platformQ.error} syncedAt={platformQ.data?.syncedAt ?? null} scope={scope} setScope={setScope} onPick={(p) => { setPart(p); setView('list'); }} />}
 
         {data && part && (
           <>
@@ -184,21 +199,60 @@ function RepGrid({ items, onPick }: { items: Item[]; onPick: (k: string) => void
   );
 }
 
-function Landing({ items, scope, setScope, onPick }: { items: Item[]; scope: Scope; setScope: (s: Scope) => void; onPick: (p: PartId) => void }) {
+type PlatformSnapshot = { loadedAt: string; syncedAt: string | null; docs: PlatformDoc[] };
+
+/** Shoptet eshop id of an artifact item: leads carry it, the other parts only in the trial's address. */
+function eshopIdOf(i: PlatformItem): string {
+  if (i.data.eshopId) return String(i.data.eshopId);
+  const m = /(\d+)\.myshoptet\.com/.exec(String(i.data.eshopUrl ?? i.data.nazev ?? ''));
+  return m ? m[1] : '';
+}
+
+function Landing({ items, platform, platformError, syncedAt, scope, setScope, onPick }: {
+  items: Item[];
+  platform: Record<PartId, PlatformItem[]> | null;
+  platformError: unknown;
+  syncedAt: string | null;
+  scope: Scope;
+  setScope: (s: Scope) => void;
+  onPick: (p: PartId) => void;
+}) {
   return (
     <div className="flex flex-col gap-5 py-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Kterou část chceš otevřít?</h1>
-          <p className="text-muted">Aktivní trialy z Keboola, stav podle Salesforce.</p>
+          <p className="text-muted">
+            {platform
+              ? `Stejný výpočet jako původní artifact${syncedAt ? ` · data artifactu k ${fmtDateTime(new Date(syncedAt))}` : ''}.`
+              : 'Aktivní trialy z Keboola, stav podle Salesforce.'}
+          </p>
+          {!platform && platformError != null && (
+            <p className="text-[12px] text-rose-600">Položky se nepodařilo načíst z Keboola (tabulka out.c-trial-prospecting.polozky) – čísla se s artifactem neshodují.</p>
+          )}
         </div>
-        <div className="seg">
-          <button aria-pressed={scope === 'all'} onClick={() => setScope('all')}>Všechny aktivní</button>
-          <button aria-pressed={scope === 'assigned'} onClick={() => setScope('assigned')} title="Sales Owner na SF projektu, jinak vlastník SF leadu">S obchodníkem</button>
-        </div>
+        {!platform && (
+          <div className="seg">
+            <button aria-pressed={scope === 'all'} onClick={() => setScope('all')}>Všechny aktivní</button>
+            <button aria-pressed={scope === 'assigned'} onClick={() => setScope('assigned')} title="Sales Owner na SF projektu, jinak vlastník SF leadu">S obchodníkem</button>
+          </div>
+        )}
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         {PARTS.map((p) => {
+          if (platform) {
+            const c = landingCounts(platform[p.id]);
+            return (
+              <button key={p.id} onClick={() => onPick(p.id)} className="card flex flex-col gap-3 p-5 text-left transition hover:border-ink/30 hover:shadow-sm">
+                <span className="text-[15px] font-semibold">{p.label}</span>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div><div className="text-2xl font-semibold tabular-nums">{c.ceka}</div><div className="text-[11.5px] text-muted">čeká celkem</div></div>
+                  <div><div className="text-2xl font-semibold tabular-nums">{c.rozpracovano}</div><div className="text-[11.5px] text-muted">rozpracováno</div></div>
+                  <div><div className={`text-2xl font-semibold tabular-nums ${c.noSfRecord ? 'text-rose-600' : ''}`}>{c.noSfRecord}</div><div className="text-[11.5px] text-muted">odbaveno bez záznamu v SF</div></div>
+                </div>
+              </button>
+            );
+          }
           const list = items.filter((it) => it.part === p.id);
           const handled = list.filter((it) => it.handled).length;
           const alerts = list.filter((it) => it.alerts.has('overdue') || it.alerts.has('stale')).length;

@@ -2,6 +2,7 @@ import { isApiError, readableReason } from '@keboola/api-client';
 import express from 'express';
 import path from 'node:path';
 import { kbc } from './kbcQuery.ts';
+import { getPlatform } from './platform.ts';
 import { getTrials } from './trials.ts';
 
 const app = express();
@@ -20,6 +21,11 @@ app.get('/api/health', (_req, res) => {
 app.get('/api/trials', async (req, res) => {
   const snapshot = await getTrials(req.query.refresh === '1');
   res.json(snapshot);
+});
+
+// The original artifact's items and states (source of truth for the landing counts).
+app.get('/api/platform', async (req, res) => {
+  res.json(await getPlatform(req.query.refresh === '1'));
 });
 
 app.use('/api', (req, res) => {

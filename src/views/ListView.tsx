@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy, ExternalLink, Phone, X } from 'lucide-react';
 import type { AlertId, Item, SfState } from '../lib/model.ts';
-import { ALERTS, COUNTRY, SF_STATES, fmtDate, fmtDateTime, sfUrl } from '../lib/model.ts';
+import { ALERTS, COUNTRY, JISTOTA, LOOKUP_SKIP, SF_STATES, fmtDate, fmtDateTime, parseTs, sfUrl } from '../lib/model.ts';
 import { Empty, Pill, StatePill, TONE, stateMeta } from '../ui.tsx';
 
 // ---------- Filters ----------
@@ -16,23 +16,25 @@ export type Filters = {
   categories: string;
   ends: string;
   created: string;
+  lookup: string;
   sort: string;
 };
 
 export const EMPTY_FILTERS: Filters = {
-  country: '', tier: '', contact: '', social: '', lead: '', logins: '', categories: '', ends: '', created: '', sort: 'assigned',
+  country: '', tier: '', contact: '', social: '', lead: '', logins: '', categories: '', ends: '', created: '', lookup: '', sort: 'assigned',
 };
 
 type Opt = [value: string, label: string];
 const FILTER_DEFS: { key: keyof Filters; label: string; opts: Opt[] }[] = [
   { key: 'country', label: 'Země', opts: [['CZ', 'CZ'], ['SK', 'SK'], ['HU', 'HU']] },
   { key: 'tier', label: 'Sales tier', opts: [['Tier 1', 'Tier 1'], ['Tier 2', 'Tier 2'], ['none', 'Bez tieru']] },
-  { key: 'contact', label: 'Kontakt v projektu', opts: [['both', 'Telefon + IČO'], ['phone', 'Jen telefon'], ['ico', 'Jen IČO'], ['none', 'Nic']] },
+  { key: 'contact', label: 'Kontakt', opts: [['both', 'Telefon + IČO'], ['phone', 'Jen telefon'], ['ico', 'Jen IČO'], ['none', 'Nic']] },
   { key: 'social', label: 'Sociální sítě', opts: [['any', 'FB nebo IG'], ['none', 'Žádné']] },
   { key: 'lead', label: 'Lead v SF', opts: [['yes', 'Má lead'], ['no', 'Bez leadu'], ['opp', 'Má příležitost']] },
   { key: 'logins', label: 'Loginy', opts: [['0', '0'], ['1-2', '1–2'], ['3+', '3 a víc']] },
   { key: 'categories', label: 'Kategorie', opts: [['changed', 'Upravené'], ['demo', 'Demo (neupravené)']] },
   { key: 'ends', label: 'Konec trialu', opts: [['3', 'Do 3 dnů'], ['7', 'Do 7 dnů'], ['later', 'Později']] },
+  { key: 'lookup', label: 'Dohledání kontaktu', opts: [['volat', 'Volat'], ['emailing', 'Emailing'], ['preskoceno', 'Přeskočeno'], ['none', 'Neproběhlo']] },
   { key: 'created', label: 'Vznik trialu', opts: [['1', 'Dnes'], ['7', 'Posledních 7 dní'], ['30', 'Posledních 30 dní'], ['old', 'Starší']] },
 ];
 
@@ -74,6 +76,10 @@ function matches(it: Item, f: Filters, now: number) {
     if (f.ends === '7' && d > 7) return false;
     if (f.ends === 'later' && d <= 7) return false;
   }
+  if (f.lookup) {
+    const l = !it.lookup_status ? 'none' : it.lookup_status === 'preskoceno' ? 'preskoceno' : it.lookup_tabor;
+    if (l !== f.lookup) return false;
+  }
   if (f.created) {
     const age = it.trialFrom ? (now - it.trialFrom.getTime()) / 86_400_000 : Infinity;
     if (f.created === 'old' ? age < 30 : age >= Number(f.created)) return false;
@@ -112,7 +118,7 @@ export function ListView({ items, filters, setFilters, showFilters, search, aler
     return items.filter((it) => {
       if (!matches(it, filters, now)) return false;
       if (!q) return true;
-      return [it.domain, it.project_name, it.company_name, it.company_ico, String(it.project_id), it.rep]
+      return [it.domain, it.project_name, it.company_name, it.company_ico, it.lookup_firma, it.lookup_ico, String(it.project_id), it.rep]
         .some((v) => v?.toLowerCase().includes(q));
     });
   }, [items, filters, search]);
@@ -207,6 +213,46 @@ function FilterPanel({ filters, setFilters }: { filters: Filters; setFilters: (f
 
 // ---------- Card ----------
 
+const PHONE_SOURCE: Record<string, string> = { lead: 'na leadu', web: 'dohledaný na webu', duplicita: 'na starším projektu' };
+const ICO_SOURCE: Record<string, string> = { lead: 'na leadu', web: 'dohledané' };
+/** ARES legal-form codes (číselník PravniForma) that trial companies actually have. Other codes are not shown. */
+const LEGAL_FORM: Record<string, string> = {
+  '101': 'OSVČ', '105': 'OSVČ', '107': 'OSVČ', '108': 'OSVČ', '111': 'v.o.s.', '112': 's.r.o.', '113': 'k.s.',
+  '121': 'a.s.', '141': 'o.p.s.', '205': 'družstvo', '331': 'příspěvková organizace', '706': 'spolek', '736': 'pobočný spolek',
+};
+const JISTOTA_TONE = { high: 'green', medium: 'amber', low: 'zinc' } as const;
+
+/** What the contact lookup says about this trial: company, where the phone is, call or e-mail. */
+function LookupLine({ it }: { it: Item }) {
+  if (!it.lookup_status) return null;
+  const checked = parseTs(it.lookup_checked_at);
+  if (it.lookup_status === 'preskoceno') {
+    return (
+      <div className="text-[12.5px] text-muted">
+        Dohledání: přeskočeno – {LOOKUP_SKIP[it.lookup_skip_reason ?? ''] ?? it.lookup_skip_reason}
+      </div>
+    );
+  }
+  const forma = LEGAL_FORM[it.lookup_pravni_forma ?? ''];
+  const firma = [it.lookup_firma, it.lookup_ico && `IČO ${it.lookup_ico}`, forma && !(it.lookup_firma ?? '').toLowerCase().includes(forma.toLowerCase()) && forma].filter(Boolean).join(', ');
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted">
+      <span>Dohledání:</span>
+      {it.lookup_tabor === 'volat' && <Pill tone="green">Volat</Pill>}
+      {it.lookup_tabor === 'emailing' && <Pill tone="amber">Emailing</Pill>}
+      {it.lookup_jistota && (
+        <Pill tone={JISTOTA_TONE[it.lookup_jistota]} title="Jak jistě dohledaná firma patří k trialu">jistota {JISTOTA[it.lookup_jistota]}</Pill>
+      )}
+      {firma ? <span className="text-ink">{firma}</span> : it.lookup_status === 'nenalezeno' && <span>firma ani telefon se nenašly</span>}
+      {it.lookup_obor && <span>· {it.lookup_obor}</span>}
+      {it.lookup_phone_where && <span>· telefon {it.lookup_phone_where}</span>}
+      {!it.lookup_ico && it.lookup_ico_kandidati && <span title={it.lookup_ico_kandidati}>· víc možných IČO</span>}
+      {it.lookup_migrace && <span>· {it.lookup_migrace}</span>}
+      {checked && <span className="text-muted/70">({fmtDate(checked)})</span>}
+    </div>
+  );
+}
+
 function ageTone(it: Item) {
   if (it.handled || it.ageWorkdays === null) return '';
   if (it.ageWorkdays >= 3) return 'text-rose-600';
@@ -273,12 +319,14 @@ function TrialCard({ it }: { it: Item }) {
         </div>
 
         <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <Flag ok={it.has_phone}><Phone size={11} />Telefon{it.phone_source === 'lead' && <span className="text-muted"> (na leadu)</span>}</Flag>
-          <Flag ok={it.has_ico}>IČO{it.ico_source === 'lead' && <span className="text-muted"> (na leadu)</span>}</Flag>
+          <Flag ok={it.has_phone}><Phone size={11} />Telefon{it.phone_source && it.phone_source !== 'projekt' && <span className="text-muted"> ({PHONE_SOURCE[it.phone_source]})</span>}</Flag>
+          <Flag ok={it.has_ico}>IČO{it.ico_source && it.ico_source !== 'projekt' && <span className="text-muted"> ({ICO_SOURCE[it.ico_source]})</span>}</Flag>
           <Flag ok={it.has_facebook}>Facebook</Flag>
           <Flag ok={it.has_instagram}>Instagram</Flag>
           <Flag ok={it.categories_changed}>Vlastní kategorie</Flag>
         </div>
+
+        <LookupLine it={it} />
 
         <div className="text-[12.5px] text-muted">
           V testu: <b className="text-ink">{it.login_cnt ?? 0}×</b> přihlášení
@@ -296,6 +344,8 @@ function TrialCard({ it }: { it: Item }) {
 
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           <Link href={it.url}>E-shop</Link>
+          <Link href={it.lookup_phone_url}>Telefon na webu</Link>
+          <Link href={it.lookup_web && it.lookup_web !== it.url ? it.lookup_web : null}>Web firmy</Link>
           <Link href={it.crm_url}>CRM</Link>
           <Link href={projectUrl}>SF projekt</Link>
           <Link href={sfUrl('Lead', it.lead_id)}>SF lead</Link>

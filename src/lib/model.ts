@@ -16,9 +16,10 @@ export type TrialRow = {
   last_login: string | null;
   categories_count: number | null;
   has_phone: boolean | null;
-  phone_source: 'projekt' | 'lead' | null;
+  /** Where the phone is: trial project, SF lead, a public web page (contact lookup), an older project with the same e-mail. */
+  phone_source: 'projekt' | 'lead' | 'web' | 'duplicita' | null;
   has_ico: boolean | null;
-  ico_source: 'projekt' | 'lead' | null;
+  ico_source: 'projekt' | 'lead' | 'web' | null;
   categories_changed: boolean | null;
   has_facebook: boolean | null;
   has_instagram: boolean | null;
@@ -66,7 +67,37 @@ export type TrialRow = {
   last_activity_at: string | null;
   open_tasks: number;
   next_task_date: string | null;
+  // Contact lookup (transformations/lookup): CZ trials of the last 30 days without an Account, else all null.
+  lookup_status: 'dohledano' | 'nenalezeno' | 'preskoceno' | null;
+  lookup_skip_reason: string | null;
+  lookup_tabor: 'volat' | 'emailing' | 'nic' | null;
+  lookup_jistota: 'high' | 'medium' | 'low' | null;
+  lookup_firma: string | null;
+  lookup_ico: string | null;
+  lookup_pravni_forma: string | null;
+  lookup_obor: string | null;
+  lookup_web: string | null;
+  lookup_platforma: string | null;
+  lookup_migrace: string | null;
+  lookup_ico_kandidati: string | null;
+  /** The public page where the lookup found the phone (never the number itself). */
+  lookup_phone_url: string | null;
+  lookup_phone_where: string | null;
+  lookup_checked_at: string | null;
 };
+
+export const LOOKUP_SKIP: Record<string, string> = {
+  prazdny_test: 'Prázdný test',
+  uz_zakaznik: 'Už zákazník (stejné IČO)',
+  zahranicni_bez_vazby_na_cr: 'Zahraniční bez vazby na ČR',
+  agentura_partner_test: 'Agentura / partner / test',
+  studentsky_ucet: 'Studentský účet',
+  preklep_v_domene: 'Překlep v doméně e-mailu',
+  neplatna_domena: 'Neplatná doména',
+  chyba: 'Chyba při dohledání',
+};
+
+export const JISTOTA: Record<string, string> = { high: 'vysoká', medium: 'střední', low: 'nízká' };
 
 export type Snapshot = { loadedAt: string; rows: TrialRow[] };
 
@@ -75,8 +106,8 @@ export type Snapshot = { loadedAt: string; rows: TrialRow[] };
 export type PartId = 'telefon' | 'dohledani' | 'tier1';
 
 export const PARTS: { id: PartId; label: string; hint: string }[] = [
-  { id: 'telefon', label: 'S telefonem', hint: 'Telefon v projektu nebo na SF leadu – volat rovnou.' },
-  { id: 'dohledani', label: 'K dohledání', hint: 'Bez telefonu v projektu i na leadu – kontakt je potřeba dohledat.' },
+  { id: 'telefon', label: 'S telefonem', hint: 'Telefon v projektu, na SF leadu nebo dohledaný na webu – volat rovnou.' },
+  { id: 'dohledani', label: 'K dohledání', hint: 'Bez telefonu v projektu i na leadu; u CZ trialů ani dohledáním na webu.' },
   { id: 'tier1', label: 'Tier 1', hint: 'Sales relevantní Tier 1 podle Salesforce, hlídá se SLA.' },
 ];
 

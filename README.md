@@ -73,4 +73,15 @@ Kontrola typů a produkční build: `npm run typecheck`, `npm run build`.
 ## Nasazení do Keboola
 
 Appka je postavená na šabloně Keboola python-js appek (React + Vite + Tailwind na klientu, Express na serveru),
-`keboola-config/` obsahuje nginx a supervisord pro prod i dev režim. Do Keboola zatím nasazená není.
+`keboola-config/` obsahuje nginx a supervisord pro prod i dev režim.
+
+Nasazená je v projektu 3071 jako data app **Trial prospekt**
+([konfigurace](https://connection.europe-west3.gcp.keboola.com/admin/projects/3071/data-apps/01m9fvwn7bh6nxqd25x5p1zmkx),
+https://trial-prospekt-74029343.hub.europe-west3.gcp.keboola.com). Přihlašuje se heslem, které je u konfigurace (Open Data App).
+Má přístup ke Storage, takže může číst všechny tabulky projektu.
+Kód běží z Keboola git repa appky (`keboola/app-74029343`, větev `main`), ne z tohoto repa:
+nová verze se nasadí pushem této větve do `main` toho repa a redeployem (`deploy_data_app`).
+
+Appka čte i výstup dohledání kontaktu `out.c-trial-prospecting.trial_lookup` (viz [docs/dohledani-design.md](docs/dohledani-design.md)):
+telefon nalezený na veřejné stránce nebo na starším projektu se stejným e-mailem se počítá jako telefon,
+karta ukazuje dohledanou firmu, jistotu, volat/emailing a odkaz na stránku s telefonem (číslo samotné ne).
