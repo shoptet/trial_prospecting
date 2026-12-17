@@ -47,12 +47,6 @@ export function App() {
     const ids = new Set(platform[part].map(eshopIdOf).filter(Boolean));
     return inScope.filter((it) => ids.has(String(it.project_id)));
   }, [inScope, part, platform]);
-  // Trial -> the part's item behind it (state, who clicked): drives the state buttons.
-  const platformByEshop = useMemo(() => {
-    const m = new Map<string, PlatformItem>();
-    if (platform && part) for (const pi of platform[part]) { const id = eshopIdOf(pi); if (id && !m.has(id)) m.set(id, pi); }
-    return m;
-  }, [platform, part]);
   const inRep = useMemo(
     () => (rep ? inPart.filter((it) => (rep === UNASSIGNED ? !it.rep : it.rep === rep)) : inPart),
     [inPart, rep],
@@ -160,7 +154,7 @@ export function App() {
             </div>
 
             {view === 'list' && (
-              <ListView items={inRep} platformFor={(it) => platformByEshop.get(String(it.project_id))} filters={filters} setFilters={setFilters} showFilters={showFilters} search={search} alert={alert} setAlert={setAlert} />
+              <ListView items={inRep} filters={filters} setFilters={setFilters} showFilters={showFilters} search={search} alert={alert} setAlert={setAlert} />
             )}
             {view === 'stats' && <StatsView items={inRep} />}
             {view === 'sf' && <SfView items={inRep} onOpenAlert={(a) => { setAlert(a); setView('list'); }} />}
@@ -234,7 +228,7 @@ function Landing({ items, platform, platformError, syncedAt, scope, setScope, on
               : 'Aktivní trialy z Keboola, stav podle Salesforce.'}
           </p>
           {!platform && platformError != null && (
-            <p className="text-[12px] text-rose-600">Data artifactu nejsou v Keboole (tabulka platform_items) – čísla se s artifactem neshodují.</p>
+            <p className="text-[12px] text-rose-600">Položky se nepodařilo načíst z Keboola (tabulka out.c-trial-prospecting.polozky) – čísla se s artifactem neshodují.</p>
           )}
         </div>
         {!platform && (

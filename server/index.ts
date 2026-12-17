@@ -2,7 +2,6 @@ import { isApiError, readableReason } from '@keboola/api-client';
 import express from 'express';
 import path from 'node:path';
 import { kbc } from './kbcQuery.ts';
-import { HttpError, postPoznamka, postStav, whoIs } from './clicks.ts';
 import { getPlatform } from './platform.ts';
 import { getTrials } from './trials.ts';
 
@@ -29,15 +28,6 @@ app.get('/api/platform', async (req, res) => {
   res.json(await getPlatform(req.query.refresh === '1'));
 });
 
-// Who is signed in (Okta e-mail); null when the app runs without Okta login.
-app.get('/api/me', (req, res) => {
-  res.json({ email: whoIs(req) });
-});
-
-// Rep clicks and notes, written to in.c-trial-prospecting.udalosti / poznamky.
-app.post('/api/prospekt/stav', postStav);
-app.post('/api/prospekt/poznamka', postPoznamka);
-
 app.use('/api', (req, res) => {
   res.status(404).json({ error: `no route ${req.method} ${req.originalUrl}` });
 });
@@ -52,10 +42,6 @@ app.get('/{*path}', (_req, res) => {
 // Errors answer as JSON, so the client shows the message instead of retrying. A row-level security refusal is 403.
 app.use(kbc.server.expressErrorHandler());
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  if (err instanceof HttpError) {
-    res.status(err.status).json({ error: err.message });
-    return;
-  }
   console.error(isApiError(err) ? `ApiError ${err.response.status} ${err.request.method} ${err.request.url}` : err);
   res.status(500).json({ error: readableReason(err) ?? String(err) });
 });

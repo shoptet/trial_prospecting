@@ -1,6 +1,4 @@
 import { useMemo, useState } from 'react';
-import type { PlatformItem } from '../lib/platform.ts';
-import { ClickBar } from './ClickBar.tsx';
 import { Check, Copy, ExternalLink, Phone, X } from 'lucide-react';
 import type { AlertId, Item, SfState } from '../lib/model.ts';
 import { ALERTS, COUNTRY, JISTOTA, LOOKUP_SKIP, SF_STATES, fmtDate, fmtDateTime, parseTs, sfUrl } from '../lib/model.ts';
@@ -102,10 +100,8 @@ function sorter(sort: string) {
 
 // ---------- View ----------
 
-export function ListView({ items, filters, setFilters, showFilters, search, alert, setAlert, platformFor }: {
+export function ListView({ items, filters, setFilters, showFilters, search, alert, setAlert }: {
   items: Item[];
-  /** The artifact-shaped item behind a trial: gives it state buttons. */
-  platformFor?: (it: Item) => PlatformItem | undefined;
   filters: Filters;
   setFilters: (f: Filters) => void;
   showFilters: boolean;
@@ -177,15 +173,7 @@ export function ListView({ items, filters, setFilters, showFilters, search, aler
       ) : (
         <>
           <div className="flex flex-col gap-2">
-            {shown.slice(0, limit).map((it) => {
-              const pi = platformFor?.(it);
-              return (
-                <div key={it.project_id} className="flex flex-col">
-                  <TrialCard it={it} />
-                  {pi && <div className="card -mt-px rounded-t-none px-3 pb-2"><ClickBar item={pi} /></div>}
-                </div>
-              );
-            })}
+            {shown.slice(0, limit).map((it) => <TrialCard key={it.project_id} it={it} />)}
           </div>
           {shown.length > limit && (
             <button className="btn self-center" onClick={() => setLimit(limit + 60)}>
